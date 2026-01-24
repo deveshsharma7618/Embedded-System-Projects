@@ -1,0 +1,432 @@
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 1   
+
+
+C51 COMPILER V9.60.7.0, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: C:\Keil_v5\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\main
+                    -.lst) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include <reg51.h>
+   2          #include <string.h>
+   3          #define lcd_width 20
+   4          #define lcd_height 4
+   5          
+   6          int cursor_pos = 0;
+   7          sbit c1 = P1 ^ 0;
+   8          sbit c2 = P1 ^ 1;
+   9          sbit c3 = P1 ^ 2;
+  10          sbit r1 = P1 ^ 3;
+  11          sbit r2 = P1 ^ 4;
+  12          sbit r3 = P1 ^ 5;
+  13          sbit r4 = P1 ^ 6;
+  14          sbit in1 = P2 ^ 0;
+  15          sbit in2 = P2 ^ 1;
+  16          sbit in3 = P2 ^ 6;
+  17          sbit in4 = P2 ^ 7;
+  18          
+  19          void start_washing();
+  20          void delay_ms(unsigned int ms);
+  21          void lcd_send_byte(unsigned char byte_val);
+  22          void lcd_command(unsigned char cmd);
+  23          void lcd_goto(unsigned char row, unsigned char col);
+  24          void send_lcd(unsigned char *s);
+  25          int read_keypad();
+  26          void clear_screen();
+  27          void show_manual();
+  28          void display_otp(char *string, unsigned int *string_length, int number);
+  29          void verify_otp(char *string, unsigned int *string_length, int *is_verified);
+  30          void handle_admin_functions(int number, int *user_choice);
+  31          
+  32          
+  33          void main()
+  34          {
+  35   1        char string[80] = "Enter otp to continue : ";
+  36   1        unsigned int string_size = 24;
+  37   1        int number;
+  38   1        int is_verified = 0;
+  39   1        int user_choice = -1;
+  40   1      
+  41   1        // Initialize UART for 9600 baud at 11.0592 MHz crystal
+  42   1        SCON = 0x50;    // 8-bit UART, enable receiver
+  43   1        TMOD = 0x20;    // Timer 1 in mode 2 (auto-reload)
+  44   1        TH1 = TL1 = 0xFD; // 9600 baud
+  45   1        TR1 = 1;      // Start timer 1
+  46   1        // Initialize LCD
+  47   1        clear_screen();
+  48   1        delay_ms(100);
+  49   1      
+  50   1        // Display text on different rows
+  51   1        lcd_goto(0, 0);
+  52   1        send_lcd("Washing Machine");
+  53   1      
+  54   1        lcd_goto(1, 0);
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 2   
+
+  55   1        send_lcd("Status: Ready");
+  56   1      
+  57   1        lcd_goto(2, 0);
+  58   1        send_lcd("Devesh Sharma");
+  59   1      
+  60   1        while (1)
+  61   1        {
+  62   2          delay_ms(100);
+  63   2          clear_screen();
+  64   2          if (!is_verified)
+  65   2          {
+  66   3            send_lcd(string);
+  67   3            number = read_keypad();
+  68   3            if (number == 123)
+  69   3            {
+  70   4              verify_otp(string, &string_size, &is_verified);
+  71   4            }
+  72   3            else if (number != -1)
+  73   3            {
+  74   4              display_otp(string, &string_size, number);
+  75   4            }
+  76   3          }
+  77   2          else
+  78   2          {
+  79   3            show_manual();
+  80   3            number = read_keypad();
+  81   3            handle_admin_functions(number, &user_choice);
+  82   3          }
+  83   2          // show_manual();
+  84   2          // number = read_keypad();
+  85   2          // handle_admin_functions(number, &user_choice);
+  86   2        }
+  87   1      }
+  88          
+  89          void start_washing()
+  90          {
+  91   1        in1 = 1;    // Start washing motor
+  92   1        in2 = 0;    // Stop drying motor
+  93   1        delay_ms(1000); // Simulate washing time
+  94   1        in2 = 1;    // Start drying motor
+  95   1        delay_ms(500);  // Simulate drying time
+  96   1        in1 = 0;
+  97   1        delay_ms(1000);
+  98   1      }
+  99          
+ 100          void stop_washing()
+ 101          {
+ 102   1        in1 = 0;
+ 103   1        in2 = 0;
+ 104   1      }
+ 105          
+ 106          void start_drying()
+ 107          {
+ 108   1        in4 = 0;
+ 109   1      }
+ 110          
+ 111          void stop_drying()
+ 112          {
+ 113   1        in4 = 1;
+ 114   1      }
+ 115          
+ 116          void handle_admin_functions(int number, int *user_choice)
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 3   
+
+ 117          {
+ 118   1        if (*user_choice != -1 && number == -1)
+ 119   1        {
+ 120   2          number = *user_choice;
+ 121   2          switch (number)
+ 122   2          {
+ 123   3          case 1:
+ 124   3            start_washing();
+ 125   3            break;
+ 126   3          case 2:
+ 127   3            stop_washing();
+ 128   3            break;
+ 129   3          case 3:
+ 130   3            start_drying();
+ 131   3            break;
+ 132   3      
+ 133   3          case 4:
+ 134   3            stop_drying();
+ 135   3            break;
+ 136   3          default:
+ 137   3            break;
+ 138   3          }
+ 139   2          return;
+ 140   2        }
+ 141   1        else if (*user_choice == -1 && number != -1)
+ 142   1        {
+ 143   2          *user_choice = number;
+ 144   2        }
+ 145   1      
+ 146   1        if (*user_choice == -1)
+ 147   1        {
+ 148   2          *user_choice = number;
+ 149   2        }
+ 150   1        if (*user_choice != -1 && number == 0)
+ 151   1        {
+ 152   2          number = *user_choice;
+ 153   2          *user_choice = -1;
+ 154   2        }
+ 155   1        switch (number)
+ 156   1        {
+ 157   2        case 1:
+ 158   2          clear_screen();
+ 159   2          send_lcd("Washing Started");
+ 160   2          start_washing();
+ 161   2          break;
+ 162   2        case 2:
+ 163   2          clear_screen();
+ 164   2          send_lcd("Washing Stopped");
+ 165   2          stop_washing();
+ 166   2          break;
+ 167   2        case 3:
+ 168   2          clear_screen();
+ 169   2          send_lcd("Drying Started");
+ 170   2          start_drying();
+ 171   2          break;
+ 172   2      
+ 173   2        case 4:
+ 174   2          clear_screen();
+ 175   2          send_lcd("Drying Stopped");
+ 176   2          stop_drying();
+ 177   2          break;
+ 178   2        default:
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 4   
+
+ 179   2          break;
+ 180   2        }
+ 181   1      }
+ 182          
+ 183          void delay_ms(unsigned int ms)
+ 184          {
+ 185   1        unsigned int i, j;
+ 186   1        for (i = 0; i < ms; i++)
+ 187   1          for (j = 0; j < 123; j++)
+ 188   1            ;
+ 189   1      }
+ 190          
+ 191          void lcd_send_byte(unsigned char byte_val)
+ 192          {
+ 193   1        SBUF = byte_val;
+ 194   1        while (TI == 0)
+ 195   1          ;
+ 196   1        TI = 0;
+ 197   1        delay_ms(1);
+ 198   1      }
+ 199          
+ 200          void lcd_command(unsigned char cmd)
+ 201          {
+ 202   1        lcd_send_byte(0xFE); // Command prefix
+ 203   1        lcd_send_byte(cmd);
+ 204   1        delay_ms(2);
+ 205   1      }
+ 206          
+ 207          void lcd_goto(unsigned char row, unsigned char col)
+ 208          {
+ 209   1        unsigned char pos;
+ 210   1        if (row == 0)
+ 211   1          pos = 0x00 + col;
+ 212   1        else if (row == 1)
+ 213   1          pos = 0x40 + col;
+ 214   1        else if (row == 2)
+ 215   1          pos = 0x14 + col;
+ 216   1        else
+ 217   1          pos = 0x54 + col;
+ 218   1      
+ 219   1        lcd_command(0x80 | pos);
+ 220   1        cursor_pos = row * lcd_width + col;
+ 221   1      }
+ 222          
+ 223          // Send string to LCD
+ 224          void send_lcd(unsigned char *s)
+ 225          {
+ 226   1        int i = 0;
+ 227   1        int j = 1;
+ 228   1        while (*s != '\0')
+ 229   1        {
+ 230   2          lcd_send_byte(*s);
+ 231   2          i++;
+ 232   2          s++;
+ 233   2          cursor_pos++;
+ 234   2          if (i >= lcd_width - 1)
+ 235   2          {
+ 236   3            lcd_goto(j, 0);
+ 237   3            j++;
+ 238   3            i = 0;
+ 239   3          }
+ 240   2        }
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 5   
+
+ 241   1      }
+ 242          
+ 243          // Clear entire LCD screen
+ 244          void clear_screen()
+ 245          {
+ 246   1        lcd_command(0x01); // Clear display command
+ 247   1        delay_ms(2);
+ 248   1        cursor_pos = 0;
+ 249   1      }
+ 250          
+ 251          void show_manual()
+ 252          {
+ 253   1        clear_screen();
+ 254   1        lcd_goto(0, 0);
+ 255   1        send_lcd("Press 1 to wash");
+ 256   1        lcd_goto(1, 0);
+ 257   1        send_lcd("Press 2 to stop");
+ 258   1        lcd_goto(2, 0);
+ 259   1        send_lcd("Press 3 for drying");
+ 260   1        delay_ms(2000);
+ 261   1      }
+ 262          
+ 263          int read_keypad()
+ 264          {
+ 265   1      
+ 266   1        c1 = c2 = c3 = 1;
+ 267   1        r1 = r2 = r3 = r4 = 0;
+ 268   1        if (c1 == 0)
+ 269   1        {
+ 270   2          r1 = r2 = r3 = r4 = 1;
+ 271   2          c1 = c2 = c3 = 0;
+ 272   2          if (r1 == 0)
+ 273   2          {
+ 274   3            return 1;
+ 275   3          }
+ 276   2          else if (r2 == 0)
+ 277   2          {
+ 278   3            return 4;
+ 279   3          }
+ 280   2          else if (r3 == 0)
+ 281   2          {
+ 282   3            return 7;
+ 283   3          }
+ 284   2          else if (r4 == 0)
+ 285   2          {
+ 286   3          }
+ 287   2        }
+ 288   1        else if (c2 == 0)
+ 289   1        {
+ 290   2          r1 = r2 = r3 = r4 = 1;
+ 291   2          c1 = c2 = c3 = 0;
+ 292   2          if (r1 == 0)
+ 293   2          {
+ 294   3            return 2;
+ 295   3          }
+ 296   2          else if (r2 == 0)
+ 297   2          {
+ 298   3            return 5;
+ 299   3          }
+ 300   2          else if (r3 == 0)
+ 301   2          {
+ 302   3            return 8;
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 6   
+
+ 303   3          }
+ 304   2          else if (r4 == 0)
+ 305   2          {
+ 306   3            return 0;
+ 307   3          }
+ 308   2        }
+ 309   1        else if (c3 == 0)
+ 310   1        {
+ 311   2          r1 = r2 = r3 = r4 = 1;
+ 312   2          c1 = c2 = c3 = 0;
+ 313   2          if (r1 == 0)
+ 314   2          {
+ 315   3            return 3;
+ 316   3          }
+ 317   2          else if (r2 == 0)
+ 318   2          {
+ 319   3            return 6;
+ 320   3          }
+ 321   2          else if (r3 == 0)
+ 322   2          {
+ 323   3            return 9;
+ 324   3          }
+ 325   2          else if (r4 == 0)
+ 326   2          {
+ 327   3            return 123;
+ 328   3          }
+ 329   2        }
+ 330   1        return -1;
+ 331   1      }
+ 332          
+ 333          
+ 334          void display_otp(char *string, unsigned int *string_length, int number)
+ 335          {
+ 336   1        // Append the digit to the string
+ 337   1        string[*string_length] = (number % 10) + '0';
+ 338   1        (*string_length)++;
+ 339   1        string[*string_length] = '\0'; // Null terminate the string
+ 340   1      
+ 341   1        // Display the updated string
+ 342   1        clear_screen();
+ 343   1        send_lcd(string);
+ 344   1      }
+ 345          void verify_otp(char *string, unsigned int *string_length, int *is_verified)
+ 346          {
+ 347   1        int start = *string_length - 1;
+ 348   1        int number = 0;
+ 349   1        int i;
+ 350   1        // Walk back to the first digit of the OTP (after any prompt text)
+ 351   1        while (start >= 0 && string[start] >= '0' && string[start] <= '9')
+ 352   1        {
+ 353   2          start--;
+ 354   2        }
+ 355   1        start++;
+ 356   1      
+ 357   1        // If no digits were found, show an error
+ 358   1        if (start >= *string_length)
+ 359   1        {
+ 360   2          clear_screen();
+ 361   2          strcpy(string, "No OTP entered.");
+ 362   2          *string_length = strlen(string);
+ 363   2          send_lcd(string);
+ 364   2          delay_ms(2000);
+C51 COMPILER V9.60.7.0   MAIN                                                              01/24/2026 10:44:38 PAGE 7   
+
+ 365   2          // Reset the string for new input
+ 366   2          strcpy(string, "Enter otp to continue : ");
+ 367   2          *string_length = strlen(string);
+ 368   2          return;
+ 369   2        }
+ 370   1      
+ 371   1        for (i = start; i < *string_length; i++)
+ 372   1        {
+ 373   2          number *= 10;
+ 374   2          number += string[i] - '0';
+ 375   2        }
+ 376   1      
+ 377   1        clear_screen();
+ 378   1        if (number == 1234)
+ 379   1        {
+ 380   2          strcpy(string, "Verified");
+ 381   2          *string_length = strlen(string);
+ 382   2          *is_verified = 1;
+ 383   2          send_lcd(string);
+ 384   2        }
+ 385   1        else
+ 386   1        {
+ 387   2          strcpy(string, "Verification failed.");
+ 388   2          *string_length = strlen(string);
+ 389   2          send_lcd(string);
+ 390   2        }
+ 391   1      
+ 392   1        delay_ms(2000);
+ 393   1        // Reset the string for new input
+ 394   1        strcpy(string, "Enter otp to continue : ");
+ 395   1        *string_length = strlen(string);
+ 396   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1465    ----
+   CONSTANT SIZE    =    308    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =      2     126
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

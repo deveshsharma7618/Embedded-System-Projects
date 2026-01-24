@@ -1,0 +1,7 @@
+*.asm
+*.ASM
+
+.vscode/
+*.code-workspace
+*.html
+*.htm
